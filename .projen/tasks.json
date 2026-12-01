@@ -323,7 +323,8 @@
       "name": "release",
       "description": "Prepare a release from \"main\" branch",
       "env": {
-        "RELEASE": "true"
+        "RELEASE": "true",
+        "MIN_MAJOR": "1"
       },
       "steps": [
         {
@@ -352,6 +353,9 @@
       "name": "test",
       "description": "Run tests",
       "steps": [
+        {
+          "spawn": "bundle"
+        },
         {
           "execArgs": [
             "jest",

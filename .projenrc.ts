@@ -5,6 +5,7 @@ const project = new awscdk.AwsCdkConstructLibrary({
   name: 'cdk-pipelines',
   packageName: '@ttskp/cdk-pipelines',
   npmTrustedPublishing: true,
+  minMajorVersion: 1,
 
   author: 'tts Knowledge Products GmbH',
   authorAddress: 'info@tt-s.com',
@@ -15,7 +16,6 @@ const project = new awscdk.AwsCdkConstructLibrary({
 
   gitignore: ['.idea/', 'cdk.out/', 'cdk.context.json'],
 
-  bundledDeps: ['yaml'],
   devDeps: [
     'ts-node',
     '@aws-sdk/client-cloudformation',
@@ -42,4 +42,7 @@ project.github?.tryFindWorkflow('release')?.file?.addOverride(
   'jobs.release_npm.steps.9.run',
   '[ "$PUBLIB_DRYRUN" = "true" ] && echo "dry run" || npm stage publish --tag "$NPM_DIST_TAG" --access public dist/js/*.tgz',
 );
+// lambda "assets/" bundle needs to exist
+project.testTask.prependSpawn(project.tasks.tryFind('bundle')!);
+
 project.synth();

@@ -1,37 +1,90 @@
-# CDK (Code) Pipeline Constructs
+# CDK Pipelines
 
-## Pipeline Constructs
+CDK constructs for [AWS CodePipeline](https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.pipelines-readme.html) setups that deploy a CDK app across multiple stages, accounts and regions.
 
-### `MultiDeployCodePipeline` [![Status badge](https://img.shields.io/badge/Status-Working-green.svg)](https://shields.io/)
+```sh
+npm install @ttskp/cdk-pipelines
+```
 
-A [`CodePipeline`](https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.pipelines.CodePipeline.html) for conveniently deploy across multiple stages, multiple accounts and multiple regions.
+## Quick start
 
-Support for:
-* [![Status badge](https://img.shields.io/badge/Status-Working-green.svg)](https://shields.io/) Deployment Stages and Targets from different sources (SSM parameters, AWS Organization)
-* [![Status badge](https://img.shields.io/badge/Status-Working-green.svg)](https://shields.io/) Additional Triggers, e.g. if an SSM parameter changes
-* [![Status badge](https://img.shields.io/badge/Status-InProgress-yellow.svg)](https://shields.io/) Idempotent Stack deployment (similar to StackSets)
-* [![Status badge](https://img.shields.io/badge/Status-InProgress-yellow.svg)](https://shields.io/) Auto Approve/Reject of manual approval actions based on git-tags or conventional commits
+```ts
+import { Stack } from 'aws-cdk-lib';
+import { CodePipelineSource } from 'aws-cdk-lib/pipelines';
+import {
+  AdditionalTrigger,
+  CleanupStacksMixin,
+  DeploymentTargetsSource,
+  MultiDeployCodePipeline,
+  SynthProfiles,
+} from '@ttskp/cdk-pipelines';
 
-### `PackerBuildPipeline` [![Status badge](https://img.shields.io/badge/Status-Idea-yellow.svg)](https://shields.io/)
+new MultiDeployCodePipeline(pipelineScope, 'MultiDeployCodePipeline', {
+  synth: SynthProfiles.projenCdkApp(CodePipelineSource.gitHub('my-org/my-repo', 'main')),
+  stackFactory: { create: (scope, env) => new MyAppStack(scope, 'my-app', { env }) },
+  deploymentStages: [
+    {
+      name: 'dev',
+      targets: DeploymentTargetsSource.staticValue([{ account: '111111111111', region: 'eu-west-1' }]),
+    },
+    {
+      name: 'prod',
+      targets: DeploymentTargetsSource.ssmParameter('/pipelines/stages/prod'),
+      requireManualApproval: true,
+    },
+  ],
+  mixins: [
+    AdditionalTrigger.ssmParameterChange('/pipelines/stages/prod'),
+    new CleanupStacksMixin(),
+  ],
+});
+```
 
-A [`MultiDeployCdkPipeline`]() for creating and distributing EC2 Machine Images (AMIs) across multiple accounts and regions. AMI Ids are stored in SSM parameters, similar to AWS's public parameters for Amazon Linux.
+## `MultiDeployCodePipeline`
 
-### `BuildSpecPipeline` [![Status badge](https://img.shields.io/badge/Status-Working-green.svg)](https://shields.io/)
+A [`CodePipeline`](https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.pipelines.CodePipeline.html) that deploys the same stack to many accounts and regions, one wave per deployment stage.
 
-A convenience [`Pipeline`](https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_codepipeline.Pipeline.html) intented to perform an arbitrary build tasks described in an [AWS CodeBuild Buildspec](https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html) file. 
+### Deployment stages
 
-The Buildspec file can either be provided as an object using the property `buildspec` or a path to a project file using the property `buildSpecFile` or if none is provided as a property, the construct tries to read the Buildspec from the file `buildspec.yml` located in the project root directory.
+Each entry in `deploymentStages` becomes a wave named `Deploy-<name>`. A stage has:
 
-`BuildSpecPipeline` allows you to simplify access to AWS CodeArtifact by adding a non-standard property to the `env` node called `code-artifact`. If this property is present, `BuildSpecPipeline` will add all commands to automatically login to AWS CodeArtifact repositories. You don't have to add those commands as part of the build stage. Currently, only `pip` and `npm` repositories are supported.
+| Property | Description |
+| --- | --- |
+| `name` | Stage name. |
+| `targets` | Where to deploy, see [Deployment targets](#deployment-targets). |
+| `stackFactory` | Creates the stack to deploy. |
+| `requireManualApproval` | Adds a manual approval step before the wave. |
+| `pre` / `post` | Extra steps before or after the wave. |
 
-<dl>
-    <dt>Python: <code>pip</code>, <code>jsii-twine</code>:</dt>
-    <dd>Uses AWS CLI to log into an AWS CodeArtifact <code>pip</code>-repository before <code>preBuild</code> and sets a CodeArtifact authentication token for <code>twine</code> before <code>postBuild</code>.</dd>
-    <dt>NodeJs: <code>npm</code>, <code>jsii-npm</code>:</dt>
-    <dd>Uses AWS CLI to log into an AWS CodeArtifact <code>npm</code>-repository before <code>preBuild</code> and sets a CodeArtifact authentication token for <code>npm</code>-registry before <code>postBuild</code>.</dd>
-</dl>
+Stages whose targets resolve to an empty list are skipped.
 
-`BuildSpecPipeline` has the following restrictions:
-* Only AWS CodeCommit repositories are supported.
-* Deployments have to be scripted as part of the BuildSpec
-* No Self-Mutate
+### Deployment targets
+
+`DeploymentTargetsSource` provides the list of `{ account, region, name? }` targets for a stage:
+
+* `staticValue(targets)`: targets defined in code.
+* `ssmParameter(name)`: targets read from an SSM parameter at synth time. The value must be a JSON array of targets. Before the first context lookup has run, it resolves to no targets.
+
+Implement `IDeploymentTargetsProvider` for other sources.
+
+## Mixins
+
+Mixins hook into pipeline creation through the `mixins` property. Extend `CodePipelineMixin` to write your own.
+
+| Mixin | Description |
+| --- | --- |
+| `AdditionalTrigger.ssmParameterChange(...names)` | Starts the pipeline when one of the SSM parameters is created, updated or labeled. |
+| `AdditionalTrigger.schedule(schedule)` | Starts the pipeline on an EventBridge schedule. |
+| `CleanupStacksMixin(skipDeletion?, qualifier?)` | Deletes deployed stacks in target accounts when the pipeline stack no longer deploys them, e.g. a target was removed. Assumes the CDK deploy role for the given bootstrap `qualifier`. Set `skipDeletion` to keep stacks. `MultiDeployCodePipeline` only. |
+
+## Synth profiles
+
+`SynthProfiles.projenCdkApp(input)` returns a ready-made synth step for projen-based CDK apps (`yarn install`, `npx projen`, `npx cdk synth`).
+
+## API reference
+
+See [API.md](API.md).
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).

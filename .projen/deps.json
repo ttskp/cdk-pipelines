@@ -102,10 +102,6 @@
       "type": "build"
     },
     {
-      "name": "yaml",
-      "type": "bundled"
-    },
-    {
       "name": "aws-cdk-lib",
       "version": "^2.278.0",
       "type": "peer"
