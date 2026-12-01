@@ -1,4 +1,4 @@
-import { BuildEnvironment } from 'aws-cdk-lib/aws-codebuild';
+import { BuildEnvironment, LinuxArmBuildImage } from 'aws-cdk-lib/aws-codebuild';
 import { Repository, RepositoryProps } from 'aws-cdk-lib/aws-codecommit';
 import { Effect, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
@@ -36,7 +36,11 @@ export class CustomExtensionPipeline extends Construct {
       props.codeArtifactDomain,
       props.codeArtifactDomainOwner,
     );
-    const pipeline = new BuildSpecPipeline(scope, name + '-pipeline', { buildSpec: customExtensionBuildSpec, ...props });
+    const pipeline = new BuildSpecPipeline(scope, name + '-pipeline', {
+      buildSpec: customExtensionBuildSpec,
+      ...props,
+      buildEnvironment: props.buildEnvironment ?? { buildImage: LinuxArmBuildImage.AMAZON_LINUX_2023_STANDARD_4_0 },
+    });
 
     pipeline.codebuildProject.addToRolePolicy(new PolicyStatement({
       actions: ['s3:PutObject', 's3:ListBucket', 's3:GetObject', 's3:DeleteObject'],
@@ -55,7 +59,7 @@ export class CustomExtensionPipeline extends Construct {
       phases: {
         install: {
           'runtime-versions': {
-            python: '3.8',
+            python: '3.13',
           },
         },
         pre_build: {

@@ -1,6 +1,6 @@
 import { CustomResource, DefaultStackSynthesizer, Stack } from 'aws-cdk-lib';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
-import { RetentionDays } from 'aws-cdk-lib/aws-logs';
+import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Provider } from 'aws-cdk-lib/custom-resources';
 import { CodePipeline } from 'aws-cdk-lib/pipelines';
 import { MultiDeployCodePipeline } from '../pipelines';
@@ -43,7 +43,9 @@ export class CleanupStacksMixin extends CodePipelineMixin {
 
     const provider = new Provider(stack, 'CleanupStacksProvider', {
       onEventHandler: cleanupFunction,
-      logRetention: RetentionDays.ONE_MONTH,
+      logGroup: new LogGroup(stack, 'CleanupStacksProviderLogGroup', {
+        retention: RetentionDays.ONE_MONTH,
+      }),
     });
 
     multiDeployPipeline.stacks.forEach(({ stackName, account, region }) => {

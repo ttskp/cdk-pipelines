@@ -1,5 +1,6 @@
 import { Stack, Stage, StageProps } from 'aws-cdk-lib';
-import { Pipeline } from 'aws-cdk-lib/aws-codepipeline';
+import { HostKernel, LinuxArmBuildImage } from 'aws-cdk-lib/aws-codebuild';
+import { Pipeline, PipelineType } from 'aws-cdk-lib/aws-codepipeline';
 import { IBucket } from 'aws-cdk-lib/aws-s3';
 import { CodePipeline, CodePipelineProps, ManualApprovalStep } from 'aws-cdk-lib/pipelines';
 import { Construct } from 'constructs';
@@ -36,12 +37,23 @@ export class MultiDeployCodePipeline extends CodePipeline {
       crossRegionReplicationBuckets: props.crossRegionReplicationBuckets,
       crossAccountKeys: true,
       reuseCrossRegionSupportStacks: true,
+      pipelineType: PipelineType.V2,
       ...( props.restartExecutionOnUpdate ? { restartExecutionOnUpdate: props.restartExecutionOnUpdate } : {}),
     });
 
-
-    const mdcProps = { codePipeline: pipeline, ...props };
-    delete mdcProps.crossRegionReplicationBuckets;
+    const { crossRegionReplicationBuckets, ...rest } = props;
+    const mdcProps: MultiDeployCodePipelineProps = {
+      codePipeline: pipeline,
+      ...rest,
+      codeBuildDefaults: {
+        ...props.codeBuildDefaults,
+        buildEnvironment: {
+          buildImage: LinuxArmBuildImage.AMAZON_LINUX_2023_STANDARD_4_0,
+          hostKernel: HostKernel.LINUX_KERNEL_LATEST,
+          ...props.codeBuildDefaults?.buildEnvironment,
+        },
+      },
+    };
 
     super(scope, id, mdcProps);
     this.mdcProps = mdcProps;

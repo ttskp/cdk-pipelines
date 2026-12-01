@@ -1,4 +1,5 @@
 import { awscdk, javascript } from 'projen';
+import { LambdaRuntime } from 'projen/lib/awscdk';
 const project = new awscdk.AwsCdkConstructLibrary({
 
   name: 'cdk-pipelines',
@@ -25,6 +26,10 @@ const project = new awscdk.AwsCdkConstructLibrary({
   ],
 
   dependabot: true,
+
+  lambdaOptions: {
+    runtime: LambdaRuntime.NODEJS_24_X,
+  },
 
   cdkVersion: '2.278.0',
   jsiiVersion: '~6.0.0',
