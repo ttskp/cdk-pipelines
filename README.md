@@ -65,7 +65,25 @@ Stages whose targets resolve to an empty list are skipped.
 * `staticValue(targets)`: targets defined in code.
 * `ssmParameter(name)`: targets read from an SSM parameter at synth time. The value must be a JSON array of targets. Before the first context lookup has run, it resolves to no targets.
 
-Implement `IDeploymentTargetsProvider` for other sources.
+Both return a `DeploymentTargetsProvider`, which can be adjusted with `with()` and `without()`:
+
+* `with(targets)`: adds targets. A target with the same account and region as an existing one replaces it.
+* `without(filters)`: removes targets. A filter can set `account`, `region`, or both: `{ account }` removes that account in every region, `{ region }` removes that region in every account, and `{ account, region }` removes a single target. An empty filter is rejected. Filters that match nothing are ignored.
+
+```ts
+targets: DeploymentTargetsSource.ssmParameter(PROD_TARGETS_PARAMETER)
+  .with([
+    { account: '111111111111', region: 'eu-central-1' },
+    { account: '111111111111', region: 'eu-west-1' },
+  ])
+  .without([
+    { account: '222222222222', region: 'us-east-1' }, // a single target
+    { account: '333333333333' },                      // an account in all regions
+    { region: 'ap-southeast-2' },                     // a region in all accounts
+  ]),
+```
+
+Calls are applied in order and return a new provider, so they can be chained freely.
 
 ## Mixins
 

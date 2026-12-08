@@ -1,0 +1,79 @@
+import { App, Stack } from 'aws-cdk-lib';
+import { DeploymentTarget, DeploymentTargetsSource } from '../../src';
+
+const A: DeploymentTarget = { account: '111111111111', region: 'eu-central-1' };
+const B: DeploymentTarget = { account: '111111111111', region: 'eu-west-1' };
+const C: DeploymentTarget = { account: '222222222222', region: 'us-east-1' };
+
+function scopeWithSsm(name: string, value: string) {
+  const app = new App();
+  const stack = new Stack(app, 'stack', { env: { account: '999999999999', region: 'eu-west-1' } });
+  const key = `ssm:account=999999999999:parameterName=${name}:region=eu-west-1`;
+  stack.node.setContext(key, value);
+  return stack;
+}
+
+describe('DeploymentTargetsSource', () => {
+  const scope = scopeWithSsm('/targets', JSON.stringify([A, C]));
+
+  test('staticValue returns the targets', () => {
+    expect(DeploymentTargetsSource.staticValue([A, B]).provide(scope)).toEqual([A, B]);
+  });
+
+  test('ssmParameter resolves the targets from the parameter', () => {
+    expect(DeploymentTargetsSource.ssmParameter('/targets').provide(scope)).toEqual([A, C]);
+  });
+
+  test('ssmParameter resolves to no targets before the lookup has run', () => {
+    const empty = new Stack(new App(), 'empty', { env: { account: '999999999999', region: 'eu-west-1' } });
+    expect(DeploymentTargetsSource.ssmParameter('/targets').provide(empty)).toEqual([]);
+  });
+
+  test('with adds targets', () => {
+    expect(DeploymentTargetsSource.ssmParameter('/targets').with([B]).provide(scope)).toEqual([A, C, B]);
+  });
+
+  test('with replaces a target with the same account and region instead of duplicating it', () => {
+    const renamed = { ...A, name: 'renamed' };
+    expect(DeploymentTargetsSource.ssmParameter('/targets').with([renamed]).provide(scope)).toEqual([renamed, C]);
+  });
+
+  test('without removes targets by account and region', () => {
+    expect(DeploymentTargetsSource.ssmParameter('/targets').without([C]).provide(scope)).toEqual([A]);
+  });
+
+  test('without removes all regions of an account', () => {
+    expect(DeploymentTargetsSource.staticValue([A, B, C]).without([{ account: A.account }]).provide(scope)).toEqual([C]);
+  });
+
+  test('without removes a region in all accounts', () => {
+    const d = { account: '222222222222', region: 'eu-west-1' };
+    expect(DeploymentTargetsSource.staticValue([A, B, C, d]).without([{ region: 'eu-west-1' }]).provide(scope)).toEqual([A, C]);
+  });
+
+  test('without combines several filters', () => {
+    expect(DeploymentTargetsSource.staticValue([A, B, C]).without([{ account: C.account }, { region: B.region }]).provide(scope))
+      .toEqual([A]);
+  });
+
+  test('without rejects an empty filter', () => {
+    expect(() => DeploymentTargetsSource.staticValue([A]).without([{}])).toThrow(/account, a region, or both/);
+  });
+
+  test('without ignores targets that are not present', () => {
+    expect(DeploymentTargetsSource.ssmParameter('/targets').without([B]).provide(scope)).toEqual([A, C]);
+  });
+
+  test('with and without can be chained and do not mutate the original provider', () => {
+    const base = DeploymentTargetsSource.ssmParameter('/targets');
+    const adjusted = base.with([B]).without([C]);
+    expect(adjusted.provide(scope)).toEqual([A, B]);
+    expect(base.provide(scope)).toEqual([A, C]);
+  });
+
+  test('without wins over earlier with, with wins over earlier without', () => {
+    const base = DeploymentTargetsSource.staticValue([A]);
+    expect(base.with([B]).without([B]).provide(scope)).toEqual([A]);
+    expect(base.without([A]).with([A]).provide(scope)).toEqual([A]);
+  });
+});

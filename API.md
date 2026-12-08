@@ -813,6 +813,53 @@ public readonly name: string;
 
 ---
 
+### DeploymentTargetFilter <a name="DeploymentTargetFilter" id="@ttskp/cdk-pipelines.DeploymentTargetFilter"></a>
+
+Selects deployment targets by account and/or region.
+
+A target matches if it equals every property that is set.
+
+#### Initializer <a name="Initializer" id="@ttskp/cdk-pipelines.DeploymentTargetFilter.Initializer"></a>
+
+```typescript
+import { DeploymentTargetFilter } from '@ttskp/cdk-pipelines'
+
+const deploymentTargetFilter: DeploymentTargetFilter = { ... }
+```
+
+#### Properties <a name="Properties" id="Properties"></a>
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetFilter.property.account">account</a></code> | <code>string</code> | Matches targets in this account, in any region unless `region` is set too. |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetFilter.property.region">region</a></code> | <code>string</code> | Matches targets in this region, in any account unless `account` is set too. |
+
+---
+
+##### `account`<sup>Optional</sup> <a name="account" id="@ttskp/cdk-pipelines.DeploymentTargetFilter.property.account"></a>
+
+```typescript
+public readonly account: string;
+```
+
+- *Type:* string
+
+Matches targets in this account, in any region unless `region` is set too.
+
+---
+
+##### `region`<sup>Optional</sup> <a name="region" id="@ttskp/cdk-pipelines.DeploymentTargetFilter.property.region"></a>
+
+```typescript
+public readonly region: string;
+```
+
+- *Type:* string
+
+Matches targets in this region, in any account unless `account` is set too.
+
+---
+
 ### MultiDeployCodePipelineProps <a name="MultiDeployCodePipelineProps" id="@ttskp/cdk-pipelines.MultiDeployCodePipelineProps"></a>
 
 #### Initializer <a name="Initializer" id="@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.Initializer"></a>
@@ -1487,6 +1534,87 @@ public preDoBuildPipeline(_codePipeline: CodePipeline): void
 
 
 
+### DeploymentTargetsProvider <a name="DeploymentTargetsProvider" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider"></a>
+
+- *Implements:* <a href="#@ttskp/cdk-pipelines.IDeploymentTargetsProvider">IDeploymentTargetsProvider</a>
+
+Deployment targets provider with a fluent API to adjust the resolved targets.
+
+Targets are matched by account and region.
+
+#### Initializers <a name="Initializers" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.Initializer"></a>
+
+```typescript
+import { DeploymentTargetsProvider } from '@ttskp/cdk-pipelines'
+
+new DeploymentTargetsProvider()
+```
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+
+---
+
+#### Methods <a name="Methods" id="Methods"></a>
+
+| **Name** | **Description** |
+| --- | --- |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsProvider.provide">provide</a></code> | *No description.* |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsProvider.with">with</a></code> | Adds targets to the resolved ones. |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsProvider.without">without</a></code> | Removes all targets matching any of the filters. |
+
+---
+
+##### `provide` <a name="provide" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.provide"></a>
+
+```typescript
+public provide(scope: Construct): DeploymentTarget[]
+```
+
+###### `scope`<sup>Required</sup> <a name="scope" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.provide.parameter.scope"></a>
+
+- *Type:* constructs.Construct
+
+---
+
+##### `with` <a name="with" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.with"></a>
+
+```typescript
+public with(targets: DeploymentTarget[]): DeploymentTargetsProvider
+```
+
+Adds targets to the resolved ones.
+
+A target with the same account and region as an existing one replaces it instead of being duplicated.
+
+###### `targets`<sup>Required</sup> <a name="targets" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.with.parameter.targets"></a>
+
+- *Type:* <a href="#@ttskp/cdk-pipelines.DeploymentTarget">DeploymentTarget</a>[]
+
+---
+
+##### `without` <a name="without" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.without"></a>
+
+```typescript
+public without(filters: DeploymentTargetFilter[]): DeploymentTargetsProvider
+```
+
+Removes all targets matching any of the filters.
+
+A filter with only an account removes that account in every region,
+one with only a region removes that region in every account,
+and one with both removes that single target.
+Filters that match nothing are ignored.
+
+###### `filters`<sup>Required</sup> <a name="filters" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.without.parameter.filters"></a>
+
+- *Type:* <a href="#@ttskp/cdk-pipelines.DeploymentTargetFilter">DeploymentTargetFilter</a>[]
+
+---
+
+
+
+
 ### DeploymentTargetsSource <a name="DeploymentTargetsSource" id="@ttskp/cdk-pipelines.DeploymentTargetsSource"></a>
 
 #### Initializers <a name="Initializers" id="@ttskp/cdk-pipelines.DeploymentTargetsSource.Initializer"></a>
@@ -1507,8 +1635,8 @@ new DeploymentTargetsSource()
 
 | **Name** | **Description** |
 | --- | --- |
-| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsSource.ssmParameter">ssmParameter</a></code> | *No description.* |
-| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsSource.staticValue">staticValue</a></code> | *No description.* |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsSource.ssmParameter">ssmParameter</a></code> | Targets read from an SSM parameter at synth time. |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsSource.staticValue">staticValue</a></code> | Targets defined in code. |
 
 ---
 
@@ -1519,6 +1647,10 @@ import { DeploymentTargetsSource } from '@ttskp/cdk-pipelines'
 
 DeploymentTargetsSource.ssmParameter(name: string)
 ```
+
+Targets read from an SSM parameter at synth time.
+
+The value must be a JSON array of targets. Before the first context lookup has run, it resolves to no targets.
 
 ###### `name`<sup>Required</sup> <a name="name" id="@ttskp/cdk-pipelines.DeploymentTargetsSource.ssmParameter.parameter.name"></a>
 
@@ -1533,6 +1665,8 @@ import { DeploymentTargetsSource } from '@ttskp/cdk-pipelines'
 
 DeploymentTargetsSource.staticValue(targets: DeploymentTarget[])
 ```
+
+Targets defined in code.
 
 ###### `targets`<sup>Required</sup> <a name="targets" id="@ttskp/cdk-pipelines.DeploymentTargetsSource.staticValue.parameter.targets"></a>
 
@@ -1668,7 +1802,7 @@ SynthProfiles.projenCdkApp(input?: IFileSetProducer)
 
 ### IDeploymentTargetsProvider <a name="IDeploymentTargetsProvider" id="@ttskp/cdk-pipelines.IDeploymentTargetsProvider"></a>
 
-- *Implemented By:* <a href="#@ttskp/cdk-pipelines.IDeploymentTargetsProvider">IDeploymentTargetsProvider</a>
+- *Implemented By:* <a href="#@ttskp/cdk-pipelines.DeploymentTargetsProvider">DeploymentTargetsProvider</a>, <a href="#@ttskp/cdk-pipelines.IDeploymentTargetsProvider">IDeploymentTargetsProvider</a>
 
 #### Methods <a name="Methods" id="Methods"></a>
 
