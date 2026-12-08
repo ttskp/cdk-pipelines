@@ -680,6 +680,69 @@ public readonly stack: Stack;
 
 ## Structs <a name="Structs" id="Structs"></a>
 
+### CrossRegionSupportParameters <a name="CrossRegionSupportParameters" id="@ttskp/cdk-pipelines.CrossRegionSupportParameters"></a>
+
+Cross-region support resources (replication bucket and key) published as SSM parameters in every deployment region.
+
+#### Initializer <a name="Initializer" id="@ttskp/cdk-pipelines.CrossRegionSupportParameters.Initializer"></a>
+
+```typescript
+import { CrossRegionSupportParameters } from '@ttskp/cdk-pipelines'
+
+const crossRegionSupportParameters: CrossRegionSupportParameters = { ... }
+```
+
+#### Properties <a name="Properties" id="Properties"></a>
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#@ttskp/cdk-pipelines.CrossRegionSupportParameters.property.bucketNameParameter">bucketNameParameter</a></code> | <code>string</code> | Name of the SSM parameter holding the replication bucket name. |
+| <code><a href="#@ttskp/cdk-pipelines.CrossRegionSupportParameters.property.keyArnParameter">keyArnParameter</a></code> | <code>string</code> | Name of the SSM parameter holding the replication key ARN. |
+| <code><a href="#@ttskp/cdk-pipelines.CrossRegionSupportParameters.property.regions">regions</a></code> | <code>string[]</code> | Regions to read the parameters from. |
+
+---
+
+##### `bucketNameParameter`<sup>Required</sup> <a name="bucketNameParameter" id="@ttskp/cdk-pipelines.CrossRegionSupportParameters.property.bucketNameParameter"></a>
+
+```typescript
+public readonly bucketNameParameter: string;
+```
+
+- *Type:* string
+
+Name of the SSM parameter holding the replication bucket name.
+
+Must exist in every region.
+
+---
+
+##### `keyArnParameter`<sup>Required</sup> <a name="keyArnParameter" id="@ttskp/cdk-pipelines.CrossRegionSupportParameters.property.keyArnParameter"></a>
+
+```typescript
+public readonly keyArnParameter: string;
+```
+
+- *Type:* string
+
+Name of the SSM parameter holding the replication key ARN.
+
+Must exist in every region.
+
+---
+
+##### `regions`<sup>Optional</sup> <a name="regions" id="@ttskp/cdk-pipelines.CrossRegionSupportParameters.property.regions"></a>
+
+```typescript
+public readonly regions: string[];
+```
+
+- *Type:* string[]
+- *Default:* all regions of the deployment targets except the region of the pipeline stack
+
+Regions to read the parameters from.
+
+---
+
 ### DeploymentStage <a name="DeploymentStage" id="@ttskp/cdk-pipelines.DeploymentStage"></a>
 
 #### Initializer <a name="Initializer" id="@ttskp/cdk-pipelines.DeploymentStage.Initializer"></a>
@@ -899,6 +962,7 @@ const multiDeployCodePipelineProps: MultiDeployCodePipelineProps = { ... }
 | <code><a href="#@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.property.useChangeSets">useChangeSets</a></code> | <code>boolean</code> | Deploy every stack by creating a change set and executing it. |
 | <code><a href="#@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.property.usePipelineRoleForActions">usePipelineRoleForActions</a></code> | <code>boolean</code> | Use pipeline service role for actions if no action role configured. |
 | <code><a href="#@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.property.deploymentStages">deploymentStages</a></code> | <code><a href="#@ttskp/cdk-pipelines.DeploymentStage">DeploymentStage</a>[]</code> | *No description.* |
+| <code><a href="#@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.property.crossRegionSupport">crossRegionSupport</a></code> | <code><a href="#@ttskp/cdk-pipelines.CrossRegionSupportParameters">CrossRegionSupportParameters</a></code> | Resolves the replication buckets of other regions from SSM parameters, so the project does not have to read them itself. |
 | <code><a href="#@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.property.mixins">mixins</a></code> | <code><a href="#@ttskp/cdk-pipelines.CodePipelineMixin">CodePipelineMixin</a>[]</code> | *No description.* |
 | <code><a href="#@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.property.restartExecutionOnUpdate">restartExecutionOnUpdate</a></code> | <code>boolean</code> | *No description.* |
 | <code><a href="#@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.property.stackFactory">stackFactory</a></code> | <code><a href="#@ttskp/cdk-pipelines.IStackFactory">IStackFactory</a></code> | *No description.* |
@@ -1322,6 +1386,21 @@ public readonly deploymentStages: DeploymentStage[];
 ```
 
 - *Type:* <a href="#@ttskp/cdk-pipelines.DeploymentStage">DeploymentStage</a>[]
+
+---
+
+##### `crossRegionSupport`<sup>Optional</sup> <a name="crossRegionSupport" id="@ttskp/cdk-pipelines.MultiDeployCodePipelineProps.property.crossRegionSupport"></a>
+
+```typescript
+public readonly crossRegionSupport: CrossRegionSupportParameters;
+```
+
+- *Type:* <a href="#@ttskp/cdk-pipelines.CrossRegionSupportParameters">CrossRegionSupportParameters</a>
+- *Default:* none
+
+Resolves the replication buckets of other regions from SSM parameters, so the project does not have to read them itself.
+
+Regions already present in `crossRegionReplicationBuckets` are left untouched.
 
 ---
 

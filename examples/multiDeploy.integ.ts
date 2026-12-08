@@ -1,9 +1,5 @@
 import { App, DefaultStackSynthesizer, Environment, Stack, StackProps } from 'aws-cdk-lib';
-import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
-import { Key } from "aws-cdk-lib/aws-kms";
-import { Bucket } from "aws-cdk-lib/aws-s3";
 import { Topic } from 'aws-cdk-lib/aws-sns';
-import { AwsCustomResource, AwsSdkCall } from "aws-cdk-lib/custom-resources";
 import { CodePipelineSource } from 'aws-cdk-lib/pipelines';
 import { Construct } from 'constructs';
 import {
@@ -14,50 +10,6 @@ import {
   MultiDeployCodePipeline,
   SynthProfiles
 } from '../src';
-
-
-//region Cross-region SSMParameterReader
-export interface SSMParameterReaderProps {
-  parameterName: string;
-  region: string;
-}
-
-export class SSMParameterReader extends AwsCustomResource {
-  constructor(scope: Construct, name: string, props: SSMParameterReaderProps) {
-    const {
-      parameterName,
-      region,
-    } = props;
-
-    const ssmAwsSdkCall: AwsSdkCall = {
-      service: 'SSM',
-      action: 'getParameter',
-      parameters: {
-        Name: parameterName,
-      },
-      region,
-      physicalResourceId: { id: Date.now().toString() }, // Update physical id to always fetch the latest version
-    };
-
-    super(scope, name, {
-      onUpdate: ssmAwsSdkCall,
-      policy: {
-        statements: [new PolicyStatement({
-            resources: ['*'],
-            actions: ['ssm:GetParameter'],
-            effect: Effect.ALLOW,
-          },
-        )],
-      },
-    });
-  }
-
-  public getParameterValue(): string {
-    return this.getResponseField('Parameter.Value').toString();
-  }
-}
-
-//endregion
 
 
 // cdk --app "npx ts-node examples/multiDeploy.integ.ts" synth
@@ -74,7 +26,6 @@ const stack = new Stack(app, 'tts-cdk-pipelines-multiDeploy-integ-test', {
   })
 });
 
-const DEV = '/pipelines/stages/dev';
 const PROD = '/pipelines/stages/prod';
 
 class AppStack extends Stack {
@@ -86,19 +37,10 @@ class AppStack extends Stack {
 
 
 new MultiDeployCodePipeline(stack, 'MultiDeployCodePipeline', {
-  crossRegionReplicationBuckets: ['eu-central-1'].reduce((prev: any, current) => {
-    prev[current] = Bucket.fromBucketAttributes(stack, `Bucket-${current}`, {
-      bucketName: new SSMParameterReader(stack, `SSMBucketName-${current}`, {
-        parameterName: '/common-support-stacks/bucket-name',
-        region: current,
-      }).getParameterValue(),
-      encryptionKey: Key.fromKeyArn(stack, `Key-${current}`, new SSMParameterReader(stack, `SSMKeyArn-${current}`, {
-        parameterName: '/common-support-stacks/key-arn',
-        region: current,
-      }).getParameterValue())
-    });
-    return prev;
-  }, {}),
+  crossRegionSupport: {
+    bucketNameParameter: '/x-region-deployment-support/bucket-name',
+    keyArnParameter: '/x-region-deployment-support/key-arn',
+  },
 
   synth: SynthProfiles.projenCdkApp(
     CodePipelineSource.gitHub('ttskp/cdk-pipelines', 'main')
@@ -106,7 +48,7 @@ new MultiDeployCodePipeline(stack, 'MultiDeployCodePipeline', {
 
   deploymentStages: [{
     name: 'dev',
-    targets: DeploymentTargetsSource.ssmParameter(DEV),
+    targets: DeploymentTargetsSource.staticValue([{ account: '444444444444', region: 'eu-west-1' }]),
     stackFactory: new (class implements IStackFactory {
       create(scope: Construct, env: Environment): Stack {
         return new AppStack(scope, 'test-multi-deploy', { env });
@@ -114,7 +56,17 @@ new MultiDeployCodePipeline(stack, 'MultiDeployCodePipeline', {
     })(),
   }, {
     name: 'prod',
-    targets: DeploymentTargetsSource.ssmParameter(PROD),
+    requireManualApproval: true,
+    targets: DeploymentTargetsSource.ssmParameter(PROD)
+      .with([
+        { account: '111111111111', region: 'eu-central-1' },
+        { account: '111111111111', region: 'eu-west-1' },
+      ])
+      .without([
+        { account: '222222222222', region: 'us-east-1' }, // a single target
+        { account: '333333333333' },                      // an account in all regions
+        { region: 'ap-southeast-2' },                     // a region in all accounts
+      ]),
     stackFactory: new (class implements IStackFactory {
       create(scope: Construct, env: Environment): Stack {
         return new AppStack(scope, 'test-multi-deploy', { env });
@@ -123,7 +75,7 @@ new MultiDeployCodePipeline(stack, 'MultiDeployCodePipeline', {
   }],
 
   mixins: [
-    AdditionalTrigger.ssmParameterChange(DEV, PROD),
+    AdditionalTrigger.ssmParameterChange(PROD),
     new CleanupStacksMixin(),
   ],
 

@@ -44,6 +44,30 @@ new MultiDeployCodePipeline(pipelineScope, 'MultiDeployCodePipeline', {
 
 A [`CodePipeline`](https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.pipelines.CodePipeline.html) that deploys the same stack to many accounts and regions, one wave per deployment stage.
 
+### Cross-region replication buckets and keys
+
+Deploying to a region other than the pipeline's needs a bucket and key in that region. In a scenario where many pipelines live in one account you can reuse buckets and keys. Publish their identifier as SSM parameters and `crossRegionSupport` reads them for every foreign region of your deployment targets.
+
+```ts
+new MultiDeployCodePipeline(pipelineScope, 'MultiDeployCodePipeline', {
+  crossRegionSupport: {
+    bucketNameParameter: '/x-region-deployment-support/bucket-name',
+    keyArnParameter: '/x-region-deployment-support/key-arn',
+  },
+  // ...
+});
+```
+
+#### Prerequisites
+
+* **Parameters:** plain `String` parameters in the pipeline's account, with the *same names in every foreign region*. They hold the bucket name and the full key ARN. No cross account parameter access available.
+  * E.g. your pipelines lives in `eu-west-1`, `/x-region-deployment-support/bucket-name` in `eu-central-1` could expose the bucket to reuse for deploying to `eu-central-1`
+* **Bucket and key:** the replication bucket and KMS key of each region, in the pipeline's account. CDK only imports them, so it cannot edit their policies. For deployments into other accounts, their resource policies must allow the CDK deploy role of each target account (`cdk-<qualifier>-deploy-role-<account>-<region>`), because that role reads the artifacts:
+  * bucket: `s3:GetObject*`, `s3:GetBucket*`, `s3:List*`
+  * key: `kms:Decrypt`, `kms:DescribeKey`
+* **Naming principals:** To avoid listing every account, use `"*"` with conditions, for example `aws:PrincipalOrgID` together with `aws:PrincipalArn` `ArnLike` `arn:aws:iam::*:role/cdk-<qualifier>-deploy-role-*`.
+* **Target accounts:** must be CDK bootstrapped, trusting the pipeline's account in a cross account scenario.
+
 ### Deployment stages
 
 Each entry in `deploymentStages` becomes a wave named `Deploy-<name>`. A stage has:
