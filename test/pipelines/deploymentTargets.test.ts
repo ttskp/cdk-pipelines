@@ -76,4 +76,45 @@ describe('DeploymentTargetsSource', () => {
     expect(base.with([B]).without([B]).provide(scope)).toEqual([A]);
     expect(base.without([A]).with([A]).provide(scope)).toEqual([A]);
   });
+
+  describe('with filters', () => {
+    const T1 = { account: '111111111111', region: 'eu-central-1' };
+    const T2 = { account: '111111111111', region: 'eu-west-1' };
+    const T3 = { account: '111111111111', region: 'us-east-1' };
+    const T4 = { account: '222222222222', region: 'eu-west-1' };
+    const base = () => DeploymentTargetsSource.staticValue([T1, T2, T3, T4]);
+
+    test('an account keeps only that account in every region', () => {
+      expect(base().with([{ account: '111111111111' }]).provide(scope)).toEqual([T1, T2, T3]);
+    });
+
+    test('a region keeps only that region in every account', () => {
+      expect(base().with([{ region: 'eu-west-1' }]).provide(scope)).toEqual([T2, T4]);
+    });
+
+    test('several filters keep targets matching any of them', () => {
+      expect(base().with([{ account: '222222222222' }, { region: 'us-east-1' }]).provide(scope)).toEqual([T3, T4]);
+    });
+
+    test('filters never add targets', () => {
+      expect(base().with([{ account: '333333333333' }]).provide(scope)).toEqual([]);
+      expect(base().without([{ account: '111111111111' }]).with([{ account: '111111111111' }]).provide(scope)).toEqual([]);
+    });
+
+    test('complete targets given with a filter are added and not dropped by it', () => {
+      const extra = { account: '333333333333', region: 'eu-west-1' };
+      expect(base().with([{ account: '222222222222' }, extra]).provide(scope)).toEqual([T4, extra]);
+    });
+
+    test('a selection can be reduced and extended further', () => {
+      const selection = base().with([{ account: '111111111111' }]).without([T3]);
+      expect(selection.provide(scope)).toEqual([T1, T2]);
+      expect(selection.with([T4]).provide(scope)).toEqual([T1, T2, T4]);
+      expect(selection.with([{ region: 'eu-west-1' }]).provide(scope)).toEqual([T2]);
+    });
+
+    test('an empty filter is rejected', () => {
+      expect(() => base().with([{}])).toThrow(/account, a region, or both/);
+    });
+  });
 });

@@ -48,6 +48,19 @@ const keyOf = (t: DeploymentTarget) => `${t.account}/${t.region}`;
 const isMatch = (filter: DeploymentTargetFilter, t: DeploymentTarget) =>
   (filter.account ?? t.account) === t.account && (filter.region ?? t.region) === t.region;
 
+/** A filter that sets both account and region is a complete target. */
+const isCompleteTarget = (s: DeploymentTarget | DeploymentTargetFilter): s is DeploymentTarget =>
+  !!s.account && !!s.region;
+
+const assertFilters = (filters: DeploymentTargetFilter[]) => {
+  if (filters.some((f) => !f.account && !f.region)) {
+    throw new Error('A deployment target filter needs an account, a region, or both');
+  }
+};
+
+/** Removes duplicates by account and region. The last one wins but keeps the position of the first. */
+const uniqueByKey = (targets: DeploymentTarget[]) => [...new Map(targets.map((t) => [keyOf(t), t])).values()];
+
 /**
  * Deployment targets provider with a fluent API to adjust the resolved targets.
  *
@@ -57,13 +70,27 @@ export abstract class DeploymentTargetsProvider implements IDeploymentTargetsPro
   public abstract provide(scope: Construct): DeploymentTarget[];
 
   /**
-   * Adds targets to the resolved ones.
-   * A target with the same account and region as an existing one replaces it instead of being duplicated.
+   * Adds complete targets and restricts the selection with filters.
+   *
+   * A complete target (account and region) is added as is, even if the source does not list it.
+   * It replaces an existing target with the same account and region instead of being duplicated.
+   *
+   * A filter with only an account keeps that account in every region,
+   * one with only a region keeps that region in every account.
+   * Everything else is dropped from the selection, so filters never add targets.
+   * With several filters, a target is kept if it matches any of them.
+   *
+   * Filters are applied first, so complete targets given in the same call are never dropped by them.
    */
-  public with(targets: DeploymentTarget[]): DeploymentTargetsProvider {
+  public with(targets: Array<DeploymentTarget | DeploymentTargetFilter>): DeploymentTargetsProvider {
+    const added = targets.filter(isCompleteTarget);
+    const filters = targets.filter((t) => !isCompleteTarget(t));
+    assertFilters(filters);
+
     return new DerivedProvider((scope) => {
-      const all = [...this.provide(scope), ...targets];
-      return [...new Map(all.map((t) => [keyOf(t), t])).values()];
+      const current = this.provide(scope);
+      const kept = filters.length > 0 ? current.filter((t) => filters.some((f) => isMatch(f, t))) : current;
+      return uniqueByKey([...kept, ...added]);
     });
   }
 
@@ -75,11 +102,8 @@ export abstract class DeploymentTargetsProvider implements IDeploymentTargetsPro
    * Filters that match nothing are ignored.
    */
   public without(filters: DeploymentTargetFilter[]): DeploymentTargetsProvider {
-    if (filters.some((f) => !f.account && !f.region)) {
-      throw new Error('A deployment target filter needs an account, a region, or both');
-    }
-    return new DerivedProvider((scope) =>
-      this.provide(scope).filter((t) => !filters.some((f) => isMatch(f, t))));
+    assertFilters(filters);
+    return new DerivedProvider((scope) => this.provide(scope).filter((t) => !filters.some((f) => isMatch(f, t))));
   }
 }
 

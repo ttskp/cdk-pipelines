@@ -1639,7 +1639,7 @@ new DeploymentTargetsProvider()
 | **Name** | **Description** |
 | --- | --- |
 | <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsProvider.provide">provide</a></code> | *No description.* |
-| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsProvider.with">with</a></code> | Adds targets to the resolved ones. |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsProvider.with">with</a></code> | Adds complete targets and restricts the selection with filters. |
 | <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetsProvider.without">without</a></code> | Removes all targets matching any of the filters. |
 
 ---
@@ -1659,16 +1659,24 @@ public provide(scope: Construct): DeploymentTarget[]
 ##### `with` <a name="with" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.with"></a>
 
 ```typescript
-public with(targets: DeploymentTarget[]): DeploymentTargetsProvider
+public with(targets: (DeploymentTarget | DeploymentTargetFilter)[]): DeploymentTargetsProvider
 ```
 
-Adds targets to the resolved ones.
+Adds complete targets and restricts the selection with filters.
 
-A target with the same account and region as an existing one replaces it instead of being duplicated.
+A complete target (account and region) is added as is, even if the source does not list it.
+It replaces an existing target with the same account and region instead of being duplicated.
+
+A filter with only an account keeps that account in every region,
+one with only a region keeps that region in every account.
+Everything else is dropped from the selection, so filters never add targets.
+With several filters, a target is kept if it matches any of them.
+
+Filters are applied first, so complete targets given in the same call are never dropped by them.
 
 ###### `targets`<sup>Required</sup> <a name="targets" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.with.parameter.targets"></a>
 
-- *Type:* <a href="#@ttskp/cdk-pipelines.DeploymentTarget">DeploymentTarget</a>[]
+- *Type:* <a href="#@ttskp/cdk-pipelines.DeploymentTarget">DeploymentTarget</a> | <a href="#@ttskp/cdk-pipelines.DeploymentTargetFilter">DeploymentTargetFilter</a>[]
 
 ---
 

@@ -91,19 +91,26 @@ Stages whose targets resolve to an empty list are skipped.
 
 Both return a `DeploymentTargetsProvider`, which can be adjusted with `with()` and `without()`:
 
-* `with(targets)`: adds targets. A target with the same account and region as an existing one replaces it.
-* `without(filters)`: removes targets. A filter can set `account`, `region`, or both: `{ account }` removes that account in every region, `{ region }` removes that region in every account, and `{ account, region }` removes a single target. An empty filter is rejected. Filters that match nothing are ignored.
+Both take entries that set `account`, `region`, or both. An empty entry (`{}`) is rejected.
+
+| Entry | `with(targets)` | `without(filters)` |
+| --- | --- | --- |
+| `{ account, region }` | adds that single target, even if the source doesn't list it. Replaces an existing one with the same account and region | removes that single target |
+| `{ account }` | keeps only that account, in every region | removes that account in every region |
+| `{ region }` | keeps only that region, in every account | removes that region in every account |
+
+`with()` filters restrict the selection and never add targets, so a filter that matches nothing leaves it empty. With several filters in one call, a target is kept if it matches any of them. Complete targets in the same call are added after filtering and are never dropped by it. `without()` ignores filters that match nothing.
 
 ```ts
 targets: DeploymentTargetsSource.ssmParameter(PROD_TARGETS_PARAMETER)
   .with([
-    { account: '111111111111', region: 'eu-central-1' },
-    { account: '111111111111', region: 'eu-west-1' },
+    { account: '111111111111' },                         // keep only this account (in all regions)
+    { account: '444444444444', region: 'eu-west-1' },    // and add this single target
   ])
   .without([
-    { account: '222222222222', region: 'us-east-1' }, // a single target
-    { account: '333333333333' },                      // an account in all regions
-    { region: 'ap-southeast-2' },                     // a region in all accounts
+    { account: '111111111111', region: 'us-east-1' },    // a single target
+    { account: '333333333333' },                         // an account in all regions
+    { region: 'ap-southeast-2' },                        // a region in all accounts
   ]),
 ```
 
