@@ -57,7 +57,7 @@ describe('DeploymentTargetsSource', () => {
   });
 
   test('without rejects an empty filter', () => {
-    expect(() => DeploymentTargetsSource.staticValue([A]).without([{}])).toThrow(/account, a region, or both/);
+    expect(() => DeploymentTargetsSource.staticValue([A]).without([{}])).toThrow(/at least one of/);
   });
 
   test('without ignores targets that are not present', () => {
@@ -113,8 +113,59 @@ describe('DeploymentTargetsSource', () => {
       expect(selection.with([{ region: 'eu-west-1' }]).provide(scope)).toEqual([T2]);
     });
 
+    test('regionStartsWith keeps regions by prefix', () => {
+      expect(base().with([{ regionStartsWith: 'eu-' }]).provide(scope)).toEqual([T1, T2, T4]);
+      expect(base().with([{ regionStartsWith: 'eu-w' }]).provide(scope)).toEqual([T2, T4]);
+    });
+
+    test('without regionStartsWith removes regions by prefix', () => {
+      expect(base().without([{ regionStartsWith: 'eu-' }]).provide(scope)).toEqual([T3]);
+    });
+
+    test('regionStartsWith combines with an exact account', () => {
+      expect(base().with([{ account: '111111111111', regionStartsWith: 'eu' }]).provide(scope)).toEqual([T1, T2]);
+      expect(base().without([{ account: '111111111111', regionStartsWith: 'eu' }]).provide(scope)).toEqual([T3, T4]);
+    });
+
+    test('a prefix filter with account and region is not treated as a complete target', () => {
+      expect(base().with([{ account: '333333333333', regionStartsWith: 'eu' }]).provide(scope)).toEqual([]);
+    });
+
+    test('a prefix filter and a complete target in one call: the target is added even if it does not match', () => {
+      const extra = { account: '333333333333', region: 'ap-south-1' };
+      expect(base().with([{ regionStartsWith: 'us-' }, extra]).provide(scope)).toEqual([T3, extra]);
+    });
+
+    test('several prefix filters keep targets matching any of them', () => {
+      expect(base().with([{ regionStartsWith: 'eu-c' }, { regionStartsWith: 'us-' }]).provide(scope)).toEqual([T1, T3]);
+    });
+
+    test('several prefix filters remove targets matching any of them', () => {
+      expect(base().without([{ regionStartsWith: 'eu-c' }, { regionStartsWith: 'us-' }]).provide(scope)).toEqual([T2, T4]);
+    });
+
+    test('region and regionStartsWith on one filter must both match', () => {
+      expect(base().with([{ region: 'eu-west-1', regionStartsWith: 'us-' }]).provide(scope)).toEqual([]);
+      expect(base().with([{ region: 'eu-west-1', regionStartsWith: 'eu-' }]).provide(scope)).toEqual([T2, T4]);
+    });
+
+    test('a prefix that matches nothing keeps nothing with and removes nothing without', () => {
+      expect(base().with([{ regionStartsWith: 'ap-' }]).provide(scope)).toEqual([]);
+      expect(base().without([{ regionStartsWith: 'ap-' }]).provide(scope)).toEqual([T1, T2, T3, T4]);
+    });
+
+    test('a prefix longer than the region matches nothing', () => {
+      expect(base().with([{ regionStartsWith: 'us-east-1-2-3' }]).provide(scope)).toEqual([]);
+      expect(base().without([{ regionStartsWith: 'us-east-1-2-3' }]).provide(scope)).toEqual([T1, T2, T3, T4]);
+    });
+
+    test('an empty prefix is rejected instead of matching everything', () => {
+      expect(() => base().with([{ regionStartsWith: '' }])).toThrow(/at least one of/);
+      expect(() => base().without([{ regionStartsWith: '' }])).toThrow(/at least one of/);
+    });
+
     test('an empty filter is rejected', () => {
-      expect(() => base().with([{}])).toThrow(/account, a region, or both/);
+      expect(() => base().with([{}])).toThrow(/at least one of/);
     });
   });
 });

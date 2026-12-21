@@ -880,7 +880,7 @@ public readonly name: string;
 
 Selects deployment targets by account and/or region.
 
-A target matches if it equals every property that is set.
+A target matches if it satisfies every property that is set.
 
 #### Initializer <a name="Initializer" id="@ttskp/cdk-pipelines.DeploymentTargetFilter.Initializer"></a>
 
@@ -896,6 +896,7 @@ const deploymentTargetFilter: DeploymentTargetFilter = { ... }
 | --- | --- | --- |
 | <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetFilter.property.account">account</a></code> | <code>string</code> | Matches targets in this account, in any region unless `region` is set too. |
 | <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetFilter.property.region">region</a></code> | <code>string</code> | Matches targets in this region, in any account unless `account` is set too. |
+| <code><a href="#@ttskp/cdk-pipelines.DeploymentTargetFilter.property.regionStartsWith">regionStartsWith</a></code> | <code>string</code> | Matches targets whose region starts with this prefix, e.g. `eu-` for all European regions. |
 
 ---
 
@@ -920,6 +921,18 @@ public readonly region: string;
 - *Type:* string
 
 Matches targets in this region, in any account unless `account` is set too.
+
+---
+
+##### `regionStartsWith`<sup>Optional</sup> <a name="regionStartsWith" id="@ttskp/cdk-pipelines.DeploymentTargetFilter.property.regionStartsWith"></a>
+
+```typescript
+public readonly regionStartsWith: string;
+```
+
+- *Type:* string
+
+Matches targets whose region starts with this prefix, e.g. `eu-` for all European regions.
 
 ---
 
@@ -1669,6 +1682,8 @@ It replaces an existing target with the same account and region instead of being
 
 A filter with only an account keeps that account in every region,
 one with only a region keeps that region in every account.
+`regionStartsWith` matches regions by prefix instead,
+and all properties set on one filter must match.
 Everything else is dropped from the selection, so filters never add targets.
 With several filters, a target is kept if it matches any of them.
 
@@ -1691,6 +1706,7 @@ Removes all targets matching any of the filters.
 A filter with only an account removes that account in every region,
 one with only a region removes that region in every account,
 and one with both removes that single target.
+`regionStartsWith` matches by prefix, and all properties set on one filter must match.
 Filters that match nothing are ignored.
 
 ###### `filters`<sup>Required</sup> <a name="filters" id="@ttskp/cdk-pipelines.DeploymentTargetsProvider.without.parameter.filters"></a>

@@ -11,13 +11,15 @@ export interface DeploymentTarget {
 
 /**
  * Selects deployment targets by account and/or region.
- * A target matches if it equals every property that is set.
+ * A target matches if it satisfies every property that is set.
  */
 export interface DeploymentTargetFilter {
   /** Matches targets in this account, in any region unless `region` is set too. */
   readonly account?: string;
   /** Matches targets in this region, in any account unless `account` is set too. */
   readonly region?: string;
+  /** Matches targets whose region starts with this prefix, e.g. `eu-` for all European regions. */
+  readonly regionStartsWith?: string;
 }
 
 export interface IDeploymentTargetsProvider {
@@ -45,16 +47,19 @@ export interface DeploymentStage {
 
 const keyOf = (t: DeploymentTarget) => `${t.account}/${t.region}`;
 
-const isMatch = (filter: DeploymentTargetFilter, t: DeploymentTarget) =>
-  (filter.account ?? t.account) === t.account && (filter.region ?? t.region) === t.region;
+const isMatch = (f: DeploymentTargetFilter, t: DeploymentTarget) =>
+  (f.account === undefined || f.account === t.account) &&
+  (f.region === undefined || f.region === t.region) &&
+  (f.regionStartsWith === undefined || t.region.startsWith(f.regionStartsWith));
 
-/** A filter that sets both account and region is a complete target. */
+/** A filter that sets exactly account and region (no prefix matching) is a complete target. */
 const isCompleteTarget = (s: DeploymentTarget | DeploymentTargetFilter): s is DeploymentTarget =>
-  !!s.account && !!s.region;
+  !!s.account && !!s.region &&
+  (s as DeploymentTargetFilter).regionStartsWith === undefined;
 
 const assertFilters = (filters: DeploymentTargetFilter[]) => {
-  if (filters.some((f) => !f.account && !f.region)) {
-    throw new Error('A deployment target filter needs an account, a region, or both');
+  if (filters.some((f) => !f.account && !f.region && !f.regionStartsWith)) {
+    throw new Error('A deployment target filter needs at least one of account, region or regionStartsWith');
   }
 };
 
@@ -77,6 +82,8 @@ export abstract class DeploymentTargetsProvider implements IDeploymentTargetsPro
    *
    * A filter with only an account keeps that account in every region,
    * one with only a region keeps that region in every account.
+   * `regionStartsWith` matches regions by prefix instead,
+   * and all properties set on one filter must match.
    * Everything else is dropped from the selection, so filters never add targets.
    * With several filters, a target is kept if it matches any of them.
    *
@@ -99,6 +106,7 @@ export abstract class DeploymentTargetsProvider implements IDeploymentTargetsPro
    * A filter with only an account removes that account in every region,
    * one with only a region removes that region in every account,
    * and one with both removes that single target.
+   * `regionStartsWith` matches by prefix, and all properties set on one filter must match.
    * Filters that match nothing are ignored.
    */
   public without(filters: DeploymentTargetFilter[]): DeploymentTargetsProvider {
