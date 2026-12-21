@@ -3,7 +3,7 @@ import { HostKernel, LinuxArmBuildImage } from 'aws-cdk-lib/aws-codebuild';
 import { Pipeline, PipelineType } from 'aws-cdk-lib/aws-codepipeline';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Bucket, IBucket } from 'aws-cdk-lib/aws-s3';
-import { CodePipeline, CodePipelineProps, ManualApprovalStep } from 'aws-cdk-lib/pipelines';
+import { CodePipeline, CodePipelineProps, ManualApprovalStep, Step } from 'aws-cdk-lib/pipelines';
 import { Construct } from 'constructs';
 import { DeploymentStage, IStackFactory, NoopStackFactory } from './deploymentTargets';
 import { SSMParameterReader } from './ssmParameterReader';
@@ -120,10 +120,15 @@ export class MultiDeployCodePipeline extends CodePipeline {
         return;
       }
 
-      const pre = [
-        ...(stage.pre ?? []),
-        ...(stage.requireManualApproval ? [new ManualApprovalStep('Approve')] : []),
-      ];
+      const customPre = stage.pre ?? [];
+      const pre: Step[] = [...customPre];
+
+      if (stage.requireManualApproval) {
+        // custom pre steps must explicitly gated by approval
+        const approval = new ManualApprovalStep('Approve');
+        customPre.forEach(step => step.addStepDependency(approval));
+        pre.push(approval);
+      }
 
       const wave = this.addWave(`Deploy-${stage.name}`, {
         pre,

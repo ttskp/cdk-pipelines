@@ -91,13 +91,15 @@ Stages whose targets resolve to an empty list are skipped.
 
 Both return a `DeploymentTargetsProvider`, which can be adjusted with `with()` and `without()`:
 
-Both take entries that set `account`, `region`, or both. An empty entry (`{}`) is rejected.
+Both take entries that set `account`, `region`, `regionStartsWith`, or a combination. An empty entry (`{}`) is rejected. If an entry sets several properties, a target must match all of them.
 
 | Entry | `with(targets)` | `without(filters)` |
 | --- | --- | --- |
 | `{ account, region }` | adds that single target, even if the source doesn't list it. Replaces an existing one with the same account and region | removes that single target |
 | `{ account }` | keeps only that account, in every region | removes that account in every region |
 | `{ region }` | keeps only that region, in every account | removes that region in every account |
+| `{ regionStartsWith }` | keeps only regions starting with that prefix, e.g. `eu-` for all European regions | removes all regions starting with that prefix |
+| `{ account, regionStartsWith }` | keeps only that account in regions with that prefix | removes that account in regions with that prefix |
 
 `with()` filters restrict the selection and never add targets, so a filter that matches nothing leaves it empty. With several filters in one call, a target is kept if it matches any of them. Complete targets in the same call are added after filtering and are never dropped by it. `without()` ignores filters that match nothing.
 
@@ -113,6 +115,27 @@ targets: DeploymentTargetsSource.ssmParameter(PROD_TARGETS_PARAMETER)
     { region: 'ap-southeast-2' },                        // a region in all accounts
   ]),
 ```
+
+`regionStartsWith` selects regions by prefix, which avoids listing every region of a geography:
+
+```ts
+// only European regions (eu-west-1, eu-central-1, ...), in all accounts
+targets: DeploymentTargetsSource.ssmParameter(PROD_TARGETS_PARAMETER)
+  .with([{ regionStartsWith: 'eu-' }]),
+
+// everything except the US regions, and except Frankfurt in one account
+targets: DeploymentTargetsSource.ssmParameter(PROD_TARGETS_PARAMETER)
+  .without([
+    { regionStartsWith: 'us-' },
+    { account: '222222222222', region: 'eu-central-1' },
+  ]),
+
+// a prefix combined with an account: this account, in Asia Pacific regions only
+targets: DeploymentTargetsSource.ssmParameter(PROD_TARGETS_PARAMETER)
+  .with([{ account: '111111111111', regionStartsWith: 'ap-' }]),
+```
+
+The prefix is matched literally, character by character. `eu` would also match `eusc-de-east-1` (the AWS European Sovereign Cloud), so include the dash (`eu-`) to match only the regular European regions.
 
 Calls are applied in order and return a new provider, so they can be chained freely.
 

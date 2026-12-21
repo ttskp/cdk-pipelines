@@ -2,7 +2,7 @@ import { App, DefaultStackSynthesizer, Environment, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Bucket, IBucket } from 'aws-cdk-lib/aws-s3';
-import { CodePipelineSource } from 'aws-cdk-lib/pipelines';
+import { CodePipelineSource, ShellStep } from 'aws-cdk-lib/pipelines';
 import { Construct } from 'constructs';
 import {
   CleanupStacksMixin,
@@ -80,6 +80,36 @@ describe('MultiDeployCodePipeline', () => {
     synth({ mixins: [new CleanupStacksMixin()] })
       .hasResourceProperties('AWS::Lambda::Function', { Runtime: 'nodejs24.x' });
   });
+  describe('requireManualApproval', () => {
+    const stage = (pre: ShellStep[], requireManualApproval = true) => [{
+      name: 'qa',
+      targets: DeploymentTargetsSource.staticValue([{ account: '222222222222', region: 'eu-west-1' }]),
+      stackFactory: new EmptyStackFactory(),
+      requireManualApproval,
+      pre,
+    }];
+
+    function runOrders(template: Template): Record<string, number> {
+      const [pipeline] = Object.values<any>(template.findResources('AWS::CodePipeline::Pipeline'));
+      const wave = pipeline.Properties.Stages[pipeline.Properties.Stages.length - 1];
+      return Object.fromEntries(wave.Actions.map((a: any) => [a.Name, a.RunOrder]));
+    }
+
+    test('custom pre steps run after the approval', () => {
+      const orders = runOrders(synth({ deploymentStages: stage([new ShellStep('CustomPre', { commands: ['echo pre'] })]) }));
+      expect(orders.Approve).toBeDefined();
+      expect(orders.CustomPre).toBeGreaterThan(orders.Approve);
+    });
+
+    test('without requireManualApproval there is no approval', () => {
+      const orders = runOrders(synth({
+        deploymentStages: stage([new ShellStep('CustomPre', { commands: ['echo pre'] })], false),
+      }));
+      expect(orders.Approve).toBeUndefined();
+      expect(orders.CustomPre).toBeDefined();
+    });
+  });
+
   describe('crossRegionSupport', () => {
     const crossRegionSupport = {
       bucketNameParameter: '/support/bucket-name',
