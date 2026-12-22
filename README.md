@@ -151,7 +151,16 @@ Mixins hook into pipeline creation through the `mixins` property. Extend `CodePi
 
 ## Synth profiles
 
-`SynthProfiles.projenCdkApp(input)` returns a ready-made synth step for projen-based CDK apps (`yarn install`, `npx projen`, `npx cdk synth`).
+Ready-made synth steps for projen-based CDK apps.
+
+| Profile | For | Commands |
+| --- | --- | --- |
+| `SynthProfiles.projenCdkApp(input)` | Yarn Classic (1.x) | `yarn install --frozen-lockfile` (falls back to `yarn install`), `npx projen`, `npx cdk synth` |
+| `SynthProfiles.projenCdkAppYarnBerry(input)` | Yarn Berry (2+) | `corepack enable`, `yarn install --immutable`, `yarn projen`, `yarn cdk synth` |
+
+If the frozen install fails, `projenCdkApp` logs a warning and runs a plain `yarn install`, so the build may use versions that are not in your committed `yarn.lock`. `projenCdkAppYarnBerry` fails the build instead.
+
+For Yarn Berry, pin the Yarn version in your app, with `packageManager` in `package.json` or `yarnPath` in `.yarnrc.yml`.
 
 ## API reference
 

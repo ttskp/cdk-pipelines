@@ -1848,6 +1848,7 @@ new SynthCommands()
 | **Name** | **Type** | **Description** |
 | --- | --- | --- |
 | <code><a href="#@ttskp/cdk-pipelines.SynthCommands.property.projenCdkApp">projenCdkApp</a></code> | <code>string[]</code> | *No description.* |
+| <code><a href="#@ttskp/cdk-pipelines.SynthCommands.property.projenCdkAppYarnBerry">projenCdkAppYarnBerry</a></code> | <code>string[]</code> | *No description.* |
 
 ---
 
@@ -1855,6 +1856,16 @@ new SynthCommands()
 
 ```typescript
 public readonly projenCdkApp: string[];
+```
+
+- *Type:* string[]
+
+---
+
+##### `projenCdkAppYarnBerry`<sup>Required</sup> <a name="projenCdkAppYarnBerry" id="@ttskp/cdk-pipelines.SynthCommands.property.projenCdkAppYarnBerry"></a>
+
+```typescript
+public readonly projenCdkAppYarnBerry: string[];
 ```
 
 - *Type:* string[]
@@ -1882,6 +1893,7 @@ new SynthProfiles()
 | **Name** | **Description** |
 | --- | --- |
 | <code><a href="#@ttskp/cdk-pipelines.SynthProfiles.projenCdkApp">projenCdkApp</a></code> | *No description.* |
+| <code><a href="#@ttskp/cdk-pipelines.SynthProfiles.projenCdkAppYarnBerry">projenCdkAppYarnBerry</a></code> | *No description.* |
 
 ---
 
@@ -1894,6 +1906,20 @@ SynthProfiles.projenCdkApp(input?: IFileSetProducer)
 ```
 
 ###### `input`<sup>Optional</sup> <a name="input" id="@ttskp/cdk-pipelines.SynthProfiles.projenCdkApp.parameter.input"></a>
+
+- *Type:* aws-cdk-lib.pipelines.IFileSetProducer
+
+---
+
+##### `projenCdkAppYarnBerry` <a name="projenCdkAppYarnBerry" id="@ttskp/cdk-pipelines.SynthProfiles.projenCdkAppYarnBerry"></a>
+
+```typescript
+import { SynthProfiles } from '@ttskp/cdk-pipelines'
+
+SynthProfiles.projenCdkAppYarnBerry(input?: IFileSetProducer)
+```
+
+###### `input`<sup>Optional</sup> <a name="input" id="@ttskp/cdk-pipelines.SynthProfiles.projenCdkAppYarnBerry.parameter.input"></a>
 
 - *Type:* aws-cdk-lib.pipelines.IFileSetProducer
 
